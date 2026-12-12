@@ -24,6 +24,7 @@ import org.cyclops.integratedrest.block.BlockHttpConfig;
 import org.cyclops.integratedrest.blockentity.BlockEntityHttpConfig;
 import org.cyclops.integratedrest.client.model.HttpVariableModelProviders;
 import org.cyclops.integratedrest.evaluate.HttpVariableFacadeHandler;
+import org.cyclops.integratedrest.gametest.GameTestsHttpServer;
 import org.cyclops.integratedrest.http.HttpServer;
 import org.cyclops.integratedrest.http.request.RequestHandlerRegistry;
 import org.cyclops.integratedrest.http.request.RequestHandlers;
@@ -127,6 +128,11 @@ public class IntegratedRest extends ModBaseNeoForge<IntegratedRest> {
     @Override
     protected ICommonProxy constructCommonProxy() {
         return new CommonProxy();
+    }
+
+    @Override
+    public Class<?>[] getGameTestClasses() {
+        return new Class<?>[] { GameTestsHttpServer.class };
     }
 
     /**

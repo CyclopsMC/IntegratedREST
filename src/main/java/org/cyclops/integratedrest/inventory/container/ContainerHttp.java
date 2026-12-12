@@ -5,6 +5,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.Slot;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
 import org.cyclops.cyclopscore.inventory.slot.SlotRemoveOnly;
 import org.cyclops.integrateddynamics.api.evaluate.variable.IValueType;
@@ -33,7 +34,7 @@ public class ContainerHttp extends ContainerActiveVariableBase<BlockEntityHttp> 
                          Optional<BlockEntityHttp> tileSupplier) {
         super(RegistryEntries.CONTAINER_HTTP.get(), id, playerInventory, inventory, tileSupplier);
         addSlot(new SlotVariable(inventory, BlockEntityHttp.SLOT_WRITE_IN, 56, 63));
-        addSlot(new SlotRemoveOnly(inventory, BlockEntityHttp.SLOT_WRITE_OUT, 104, 63));
+        addSlot(new SlotRemoveOnly(inventory, BlockEntityHttp.SLOT_WRITE_OUT, 104, 63, Slot.Section.RESULT));
         addPlayerInventory(playerInventory, offsetX + 9, offsetY + 92);
 
         valueTypeId = getNextValueId();
