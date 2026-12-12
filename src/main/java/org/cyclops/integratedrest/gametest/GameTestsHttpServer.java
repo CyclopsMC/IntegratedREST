@@ -18,8 +18,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * Game tests that send real requests to the running HTTP server.
@@ -27,13 +29,20 @@ import java.util.concurrent.CompletableFuture;
 public class GameTestsHttpServer {
 
     public static final String TEMPLATE_EMPTY = "integratedrest:empty10";
-    public static final int TIMEOUT = 200;
+    // Ticks run faster than real time here, while HTTP latency is wall-clock bound.
+    public static final int TIMEOUT = 1200;
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
     public static final BlockPos POS = BlockPos.ZERO.offset(2, 0, 2);
 
-    private static final HttpClient CLIENT = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build();
+    private static final HttpClient CLIENT = HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1)
+        .connectTimeout(REQUEST_TIMEOUT)
+        .proxy(HttpClient.Builder.NO_PROXY)
+        .build();
 
     private static CompletableFuture<HttpResponse<String>> request(String path, @Nullable String postBody) {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + GeneralConfig.apiPort + "/" + path));
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + GeneralConfig.apiPort + "/" + path))
+            .timeout(REQUEST_TIMEOUT);
         if (postBody != null) {
             builder.POST(HttpRequest.BodyPublishers.ofString(postBody));
         }
@@ -44,7 +53,12 @@ public class GameTestsHttpServer {
         if (!future.isDone()) {
             throw helper.assertionException(Component.literal("Response not received yet"));
         }
-        HttpResponse<String> response = future.join();
+        HttpResponse<String> response;
+        try {
+            response = future.join();
+        } catch (CompletionException e) {
+            throw helper.assertionException(Component.literal("Request failed: " + e.getCause()));
+        }
         if (response.statusCode() != expectedStatus) {
             throw helper.assertionException(Component.literal("Expected status " + expectedStatus + " for " + response.uri() + " but got " + response.statusCode() + ": " + response.body()));
         }
@@ -79,6 +93,7 @@ public class GameTestsHttpServer {
     public void testHttpServerProxyPostValue(GameTestHelper helper) {
         helper.setBlock(POS, RegistryEntries.BLOCK_HTTP.value());
         BlockEntityHttp blockEntity = helper.getBlockEntity(POS, BlockEntityHttp.class);
+        blockEntity.generateNewProxyId();
         blockEntity.setValueType(ValueTypes.INTEGER);
         String path = "networkElement/integratedrest/http/" + blockEntity.getProxyId();
 
@@ -98,6 +113,7 @@ public class GameTestsHttpServer {
     public void testHttpServerProxyPostInvalidType(GameTestHelper helper) {
         helper.setBlock(POS, RegistryEntries.BLOCK_HTTP.value());
         BlockEntityHttp blockEntity = helper.getBlockEntity(POS, BlockEntityHttp.class);
+        blockEntity.generateNewProxyId();
         blockEntity.setValueType(ValueTypes.INTEGER);
 
         CompletableFuture<HttpResponse<String>> post = request("networkElement/integratedrest/http/" + blockEntity.getProxyId(), "{\"value\": \"text\"}");

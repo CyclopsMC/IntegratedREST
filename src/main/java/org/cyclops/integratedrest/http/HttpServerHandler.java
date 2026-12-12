@@ -10,8 +10,12 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.*;
 import io.netty.util.CharsetUtil;
+import io.netty.util.ReferenceCountUtil;
+import net.minecraft.server.MinecraftServer;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import org.apache.logging.log4j.Level;
 import org.apache.commons.lang3.ArrayUtils;
-import org.cyclops.cyclopscore.helper.IModHelpers;
+import org.cyclops.integratedrest.IntegratedRest;
 import org.cyclops.integratedrest.Uris;
 import org.cyclops.integratedrest.api.http.request.IRequestHandler;
 import org.cyclops.integratedrest.http.request.RequestHandlers;
@@ -62,25 +66,53 @@ public class HttpServerHandler extends SimpleChannelInboundHandler<Object> {
                 }
             }
 
-            HttpResponseStatus responseStatus;
             if (requestHandler == null) {
-                responseStatus = HttpResponseStatus.NOT_FOUND;
-            } else {
-                IModHelpers.get().getBlockEntityHelpers().setUnsafeBlockEntityGetter(true);
-                responseStatus = requestHandler.handle(ArrayUtils.subarray(path, 1, path.length), request, responseObject);
-                IModHelpers.get().getBlockEntityHelpers().setUnsafeBlockEntityGetter(false);
+                respond(context, request, responseObject, HttpResponseStatus.NOT_FOUND);
+                return;
             }
 
-            if (responseStatus == HttpResponseStatus.NOT_FOUND) {
-                responseObject.addProperty("error", "Resource was not found.");
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server == null) {
+                responseObject.addProperty("error", "The server is not running.");
+                respond(context, request, responseObject, HttpResponseStatus.SERVICE_UNAVAILABLE);
+                return;
             }
 
-            Gson gson = new GsonBuilder().setPrettyPrinting().create();
-            String responseString = gson.toJson(responseObject) + "\n";
-            if (!writeResponse(request, context, responseString, responseStatus)) {
-                // If keep-alive is off, close the connection once the content is fully written.
-                context.writeAndFlush(Unpooled.EMPTY_BUFFER).addListener(ChannelFutureListener.CLOSE);
-            }
+            // Handlers read world state, so they must run on the server thread.
+            IRequestHandler handler = requestHandler;
+            String[] handlerPath = ArrayUtils.subarray(path, 1, path.length);
+            ReferenceCountUtil.retain(request);
+            server.execute(() -> {
+                HttpResponseStatus responseStatus;
+                try {
+                    responseStatus = handler.handle(handlerPath, request, responseObject);
+                } catch (RuntimeException e) {
+                    IntegratedRest.clog(Level.ERROR, "Failed to handle request " + request.uri() + ": " + e.getMessage());
+                    responseObject.addProperty("error", "An internal error occurred.");
+                    responseStatus = HttpResponseStatus.INTERNAL_SERVER_ERROR;
+                }
+                try {
+                    respond(context, request, responseObject, responseStatus);
+                } finally {
+                    ReferenceCountUtil.release(request);
+                }
+            });
+        }
+    }
+
+    private void respond(ChannelHandlerContext context, HttpRequest request, JsonObject responseObject,
+                         HttpResponseStatus responseStatus) {
+        if (responseStatus == HttpResponseStatus.NOT_FOUND) {
+            responseObject.addProperty("error", "Resource was not found.");
+        }
+
+        Gson gson = new GsonBuilder().setPrettyPrinting().create();
+        String responseString = gson.toJson(responseObject) + "\n";
+        if (!writeResponse(request, context, responseString, responseStatus)) {
+            // If keep-alive is off, close the connection once the content is fully written.
+            context.writeAndFlush(Unpooled.EMPTY_BUFFER).addListener(ChannelFutureListener.CLOSE);
+        } else {
+            context.flush();
         }
     }
 
