@@ -7,6 +7,7 @@ org.cyclops.integratedrest.blockentity
 org.cyclops.integratedrest.client.gui
 org.cyclops.integratedrest.client.model
 org.cyclops.integratedrest.evaluate
+org.cyclops.integratedrest.gametest
 org.cyclops.integratedrest.http
 org.cyclops.integratedrest.http.request
 org.cyclops.integratedrest.http.request.handler
