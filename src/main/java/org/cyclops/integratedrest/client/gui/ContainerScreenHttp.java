@@ -71,9 +71,9 @@ public class ContainerScreenHttp extends ContainerScreenActiveVariableBase<Conta
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
-        super.extractBackground(guiGraphics, mouseX, mouseY, partialTicks);
-        valueTypeSelector.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+    public void extractBackground(GuiGraphicsExtractor guiGraphics) {
+        super.extractBackground(guiGraphics);
+        valueTypeSelector.extractRenderState(guiGraphics);
     }
 
     @Override
